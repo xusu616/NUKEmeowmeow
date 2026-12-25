@@ -3,11 +3,11 @@
   "apiVersion": 2,
   "id": "local.wechat.meow",
   "name": "微信变成猫娘喵",
-  "version": "1.3.0",
-  "versionCode": 4,
+  "version": "1.3.1",
+  "versionCode": 5,
   "entry": "main.js",
   "configSchema": "config.schema.json",
-  "description": "自动跟随 Nuke 选择开启的聊天，仅当前账号已选会话生效。",
+  "description": "仅在 Nuke 选择开启的聊天里加喵，支持普通文本、@和引用；首字符 # 整条跳过。适配微信 8.0.69 / Nuke 584。",
   "permissions": {
     "java": true,
     "hook": true

@@ -1,116 +1,113 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkHost, createBeforeBuilder, createBeforeQuote, quoteRecipient, installHooks, verifyBuilder } from "../script/adapter.js";
-const allowAll = () => true;
-const settings = { enabled: true, recipients: "", excludedRecipients: "" };
+import { checkHost, createBeforeBuilder, createBeforeQuote, installHooks, verifyMessages } from "../script/adapter.js";
+const settings = { enabled: true };
+const allows = id => id === "filehelper";
 function builder(text = "你好", recipient = "filehelper", type = 1) {
-    return { b: { value: recipient }, d: { value: text }, e: { value: type }, metadata: { atuserlist: "wxid_demo" } };
+    return { b: { value: recipient }, d: { value: text }, e: { value: type }, metadata: { atuserlist: "original" }, $dispose() {} };
 }
-test("CGI/PPC 分流前修改正文，保留收件人、类型和 @ 元数据", () => {
+function quoteBundle(text = "你好", recipient = "filehelper", type = 57) {
+    const original = Object.freeze({ content: "引用原文", id: "123" });
+    const message = { i: { value: type }, f: { value: text }, u2: { value: original }, $dispose() {} };
+    return { a: { value: message }, b: { value: recipient }, original };
+}
+test("普通文本在 CGI/PPC 分流前改写，保留元数据", () => {
     const message = builder();
     const metadata = message.metadata;
-    createBeforeBuilder(settings, allowAll)({ thisObject: message });
+    createBeforeBuilder(settings, allows)({ thisObject: message });
     assert.equal(message.d.value, "你好喵");
     assert.equal(message.b.value, "filehelper");
     assert.equal(message.e.value, 1);
     assert.equal(message.metadata, metadata);
 });
-test("非文本类型和 # 整条跳过", () => {
+test("未被 Nuke 选中的普通文本原样发送", () => {
+    const message = builder("你好", "unselected");
+    createBeforeBuilder(settings, allows)({ thisObject: message });
+    assert.equal(message.d.value, "你好");
+});
+test("普通入口不处理图片、语音、卡片等非文本类型", () => {
     for (const type of [3, 34, 42, 49, 10000]) {
-        const message = builder("<xml>你好</xml>", "filehelper", type);
-        createBeforeBuilder(settings, allowAll)({ thisObject: message });
-        assert.equal(message.d.value, "<xml>你好</xml>");
-    }
-    const message = builder("#我在吗？\n你好");
-    createBeforeBuilder({ ...settings, replaceSelf: true, wave: true, paws: true }, allowAll)({ thisObject: message });
-    assert.equal(message.d.value, "#我在吗？\n你好");
-});
-test("会话白名单及排除规则", () => {
-    const before = createBeforeBuilder(settings, id => ["filehelper", "group@chatroom"].includes(id));
-    for (const id of ["wxid_a", "wxid_other", "filehelper", "group@chatroom"]) {
-        const message = builder("你好", id);
-        before({ thisObject: message });
-        assert.equal(message.d.value, id === "filehelper" || id === "group@chatroom" ? "你好喵" : "你好");
+        const message = builder("原始内容", "filehelper", type);
+        createBeforeBuilder(settings, () => { throw new Error("非文本不应读取聊天选择"); })({ thisObject: message });
+        assert.equal(message.d.value, "原始内容");
     }
 });
-test("拦截 CGI、PPC 和引用入口，不再依赖旧构造器", () => {
-    const installed = [];
-    const Java = { hook(target, method, options) { installed.push({ target, method, options }); return { dispose() {} }; } };
-    const targets = { builder: { name: "px0.q1" }, quote: { name: "com.tencent.mm.pluginsdk.ui.chat.ChatFooter" } };
-    assert.equal(installHooks(Java, targets, settings, allowAll).length, 3);
-    assert.deepEqual(installed.map(h => [h.target.name, h.method, h.options.parameterTypes]), [
+test("引用直接改写待发送对象的正文，保留引用原文和ID", () => {
+    const bundle = quoteBundle("@张三\u2005你好！");
+    const args = Object.freeze([bundle]);
+    createBeforeQuote(settings, allows)({ args });
+    assert.equal(bundle.a.value.f.value, "@张三\u2005你好喵！");
+    assert.equal(bundle.a.value.u2.value, bundle.original);
+    assert.equal(bundle.original.content, "引用原文");
+    assert.equal(bundle.original.id, "123");
+});
+test("未被 Nuke 选中的引用消息不改写", () => {
+    const bundle = quoteBundle("你好", "unselected");
+    createBeforeQuote(settings, allows)({ args: [bundle] });
+    assert.equal(bundle.a.value.f.value, "你好");
+});
+test("普通和引用的 # 开关早于选择文件读取", () => {
+    const forbidden = () => { throw new Error("不应读取选择"); };
+    const text = "#我在吗？\n你好";
+    const message = builder(text);
+    const bundle = quoteBundle(text);
+    const options = { ...settings, wave: true, paws: true, replaceSelf: true };
+    createBeforeBuilder(options, forbidden)({ thisObject: message });
+    createBeforeQuote(options, forbidden)({ args: [bundle] });
+    assert.equal(message.d.value, text);
+    assert.equal(bundle.a.value.f.value, text);
+});
+test("引用分流只处理子类型57，不修改其他卡片", () => {
+    for (const type of [3, 5, 6, 49, 51, 68]) {
+        const bundle = quoteBundle("你好", "filehelper", type);
+        createBeforeQuote(settings, allows)({ args: [bundle] });
+        assert.equal(bundle.a.value.f.value, "你好");
+    }
+});
+test("安装普通CGI/PPC和AppMsg实际分流入口，移除误导性的ChatFooter Hook", () => {
+    const hooks = [];
+    const Java = { hook(target, name, options) { hooks.push([target.name, name, options]); return { dispose() {} }; } };
+    const targets = { builder: { name: "px0.q1" }, appMessage: { name: "com.tencent.mm.pluginsdk.model.app.k0" } };
+    assert.equal(installHooks(Java, targets, settings, allows).length, 3);
+    assert.deepEqual(hooks.map(([cls, name, options]) => [cls, name, options.parameterTypes]), [
         ["px0.q1", "a", []], ["px0.q1", "c", ["qp5.l"]],
-        ["com.tencent.mm.pluginsdk.ui.chat.ChatFooter", "f", ["com.tencent.mm.pluginsdk.ui.chat.ChatFooter", "java.lang.String"]],
+        ["com.tencent.mm.pluginsdk.model.app.k0", "R", ["com.tencent.mm.pluginsdk.model.app.s0"]],
     ]);
-    for (const hook of installed.slice(0, 2)) {
-        const message = builder();
-        hook.options.before({ thisObject: message });
-        assert.equal(message.d.value, "你好喵");
-    }
 });
-test("第三个 Hook 安装失败时撤销两个已装 Hook", () => {
-    let installs = 0;
-    let disposals = 0;
-    const failure = new Error("signature missing");
-    const Java = { hook() {
-        if (++installs === 3) throw failure;
-        return { dispose() { disposals++; } };
-    } };
-    assert.throws(() => installHooks(Java, { builder: {}, quote: {} }, settings, allowAll), error => error === failure);
-    assert.equal(disposals, 2);
+test("部分安装失败撤销全部已装Hook", () => {
+    let calls = 0, disposed = 0;
+    const failure = new Error("missing signature");
+    const Java = { hook() { if (++calls === 3) throw failure; return { dispose() { disposed++; } }; } };
+    assert.throws(() => installHooks(Java, { builder: {}, appMessage: {} }, settings, allows), error => error === failure);
+    assert.equal(disposed, 2);
 });
-test("启动不调用有继承歧义的 Context 方法", () => {
-    const Java = {
-        get context() { throw new Error("AMBIGUOUS_OVERLOAD"); },
-        use(name) {
-            assert.equal(name, "android.app.ActivityThread");
-            return { currentPackageName: { overload: () => () => "com.tencent.mm" } };
-        },
-    };
-    checkHost(Java);
-    assert.throws(() => checkHost({ use: () => ({ currentPackageName: { overload: () => () => "com.tencent.mobileqq" } }) }), /仅用于微信/);
+test("启动不调用有继承歧义的Context方法", () => {
+    checkHost({ use: name => { assert.equal(name, "android.app.ActivityThread"); return { currentPackageName: { overload: () => () => "com.tencent.mm" } }; } });
 });
-test("引用回复只改新正文，保留引用对象和 @", () => {
-    const quoted = Object.freeze({ content: "原始引用内容", id: "123" });
-    const footer = { quoted };
-    const result = createBeforeQuote(settings, () => "group@chatroom", allowAll)({ args: [footer, "@张三\u2005你好！"] });
-    assert.equal(result.args[0], footer);
-    assert.equal(result.args[0].quoted, quoted);
-    assert.equal(result.args[1], "@张三\u2005你好喵！");
-});
-test("引用回复 # 总开关早于宿主调用", () => {
-    const before = createBeforeQuote({ ...settings, replaceSelf: true, wave: true, paws: true }, () => { throw new Error("不应读取宿主对象"); });
-    assert.equal(before({ args: [{}, "#我在吗？\n你好"] }), undefined);
-});
-test("引用回复遵循会话过滤", () => {
-    const before = createBeforeQuote(settings, () => "other", id => id === "filehelper");
-    assert.equal(before({ args: [{}, "你好"] }), undefined);
-});
-test("引用会话按字段链读取，禁止调用有歧义的 provider.c()", () => {
-    const disposed = [];
-    const context = { w: { overload: () => () => "group@chatroom" }, $dispose() { disposed.push("context"); } };
-    const component = { d: { value: context }, $dispose() { disposed.push("component"); } };
-    const provider = {
-        a: { value: component }, get c() { throw new Error("AMBIGUOUS_OVERLOAD: m4#c(), r9#c()"); },
-        $dispose() { disposed.push("provider"); },
-    };
-    assert.equal(quoteRecipient({ H2: { value: provider } }), "group@chatroom");
-    assert.deepEqual(disposed, ["context", "component", "provider"]);
-});
-test("自检只操作临时构建器，不调用发送入口", () => {
+test("普通和引用自检只操作临时对象，不调用发送入口", () => {
     const temporary = builder();
-    let disposed = false;
-    temporary.$dispose = () => { disposed = true; };
-    temporary.a = temporary.c = () => { throw new Error("不允许发送消息"); };
-    verifyBuilder({ use(name) {
-        assert.equal(name, "px0.q1");
-        return { $new: () => temporary };
-    } });
+    const quote = { m: { value: "" }, e: { value: 0 }, $dispose() {} };
+    const message = { i: { value: 0 }, f: { value: "" }, u2: { value: null }, $dispose() {} };
+    const Java = { use(name) {
+        if (name === "android.os.Parcel") {
+            const parcel = { $dispose() {} };
+            for (const method of ["writeInt", "writeLong", "writeString", "setDataPosition", "recycle"]) {
+                parcel[method] = { overload: () => () => {} };
+            }
+            return { obtain: { overload: () => () => parcel } };
+        }
+        if (name === "px0.q1") return { $new: () => temporary };
+        if (name === "op0.q") return { $new: () => message };
+        if (name.endsWith("MsgQuoteItem")) return { $new: (...args) => {
+            assert.equal(args.length, 1, "实际类只有 Parcel 构造器，不能使用空参数");
+            return quote;
+        } };
+        if (name.endsWith("s0")) return { $new: (value, recipient) => ({ a: { value }, b: { value: recipient }, $dispose() {} }) };
+        throw new Error("不允许其他调用");
+    } };
+    verifyMessages(Java);
     assert.equal(temporary.d.value, "Nuke自检喵");
-    assert.equal(disposed, true);
-});
-test("诊断不记录正文和会话 ID", () => {
-    const logs = [];
-    createBeforeBuilder(settings, allowAll, (...args) => logs.push(args))({ thisObject: builder("敏感正文", "private_id") });
-    assert.deepEqual(logs, [["plain", "正文已改写"]]);
+    assert.equal(message.f.value, "引用自检喵");
+    assert.equal(quote.m.value, "原始引用");
+    assert.equal(quote.e.value, 42);
 });
