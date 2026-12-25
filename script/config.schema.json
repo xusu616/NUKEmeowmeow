@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "enabled": { "type": "boolean", "title": "启用自动加喵", "default": true },
+    "diagnostics": { "type": "boolean", "title": "记录处理状态", "description": "仅记录路径、序号和是否改写，不记录正文或会话 ID。排错后可关闭。", "default": true },
+    "recipients": { "type": "string", "title": "仅对这些会话生效", "description": "留空处理全部会话；否则填写微信内部会话 ID，多个用换行或英文逗号分隔。例如 filehelper。不是昵称或备注名。", "default": "" },
+    "excludedRecipients": { "type": "string", "title": "排除这些会话", "description": "微信内部会话 ID，多个用换行或英文逗号分隔。排除优先。", "default": "" },
+    "softenWords": { "type": "boolean", "title": "语气替换", "description": "在吗→在嘛，不要啊→不要呀，他妈/踏马/他么/他马/tm→他喵。", "default": true },
+    "replaceSelf": { "type": "boolean", "title": "把我改成咱", "default": false },
+    "selfReplacement": { "type": "string", "title": "我的替换文字", "default": "咱" },
+    "replaceYou": { "type": "boolean", "title": "把你改成泥", "default": false },
+    "youReplacement": { "type": "string", "title": "你的替换文字", "default": "泥" },
+    "wave": { "type": "boolean", "title": "句尾加小波浪", "default": false },
+    "paws": { "type": "boolean", "title": "前后加猫爪 🐾", "default": false }
+  }
+}

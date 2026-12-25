@@ -1,0 +1,12 @@
+{
+  "manifestVersion": 1,
+  "apiVersion": 2,
+  "id": "local.wechat.meow",
+  "name": "微信变成猫娘喵",
+  "version": "1.2.0",
+  "versionCode": 3,
+  "entry": "main.js",
+  "configSchema": "config.schema.json",
+  "description": "普通文本、@正文及引用回复自动加喵；首字符 # 整条跳过。适配微信 8.0.69（3040），参考奶茶小义 QStory 脚本。",
+  "permissions": { "java": true, "hook": true }
+}
