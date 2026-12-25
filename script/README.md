@@ -35,3 +35,5 @@
 1.3.1 修正引用自检的构造方式：当前 MsgQuoteItem 只有 Parcel 构造器，自检按实际字段顺序创建独立 Parcel 并及时回收。真实发送回调不构造 MsgQuoteItem，只修改微信已经创建的待发送正文。
 
 文档：https://docs.guang233.com/reference/java
+
+许可：MITNC-1.1（MIT + No Capture），完整条文随脚本包附在 LICENSE。规则参考奶茶小义的署名保留；原始用户提供脚本未随包分发。

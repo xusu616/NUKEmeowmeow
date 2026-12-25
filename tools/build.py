@@ -9,6 +9,7 @@ manifest = json.loads((SOURCE / "manifest.json").read_text(encoding="utf-8"))
 output = ROOT / "outputs" / f"wechat-meow-{manifest['version']}.nsz"
 output.parent.mkdir(exist_ok=True)
 with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
+    archive.write(ROOT / "LICENSE", "LICENSE")
     for path in sorted(SOURCE.rglob("*")):
         if path.is_file():
             archive.write(path, path.relative_to(SOURCE).as_posix())
