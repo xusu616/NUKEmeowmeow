@@ -1,9 +1,5 @@
 import { transformMessage } from "./transform.js";
 
-function parseIds(value) {
-    return new Set(value.split(/[\r\n,，]+/u).map(id => id.trim()).filter(Boolean));
-}
-
 export function checkHost(Java) {
     // Nuke 584 将继承覆盖方法按“声明类+签名”分别入选；即使 overload() 也无法消歧。
     // ActivityThread 的静态入口没有 Context/ContextWrapper 的覆盖关系。
@@ -12,14 +8,12 @@ export function checkHost(Java) {
     if (packageName !== "com.tencent.mm") throw new Error("本脚本仅用于微信 com.tencent.mm。");
 }
 
-export function createBeforeQuote(options, getRecipient, report = () => {}) {
-    const included = parseIds(options.recipients);
-    const excluded = parseIds(options.excludedRecipients);
+export function createBeforeQuote(options, getRecipient, allows, report = () => {}) {
     return function beforeQuote(call) {
         const text = call.args[1];
         if (!options.enabled || typeof text !== "string" || text.startsWith("#")) return;
         const recipient = getRecipient(call.args[0]);
-        if (excluded.has(recipient) || (included.size > 0 && !included.has(recipient))) return;
+        if (!allows(recipient)) return;
         const transformed = transformMessage(text, options);
         if (transformed === text) return;
         const args = call.args.slice();
@@ -46,9 +40,7 @@ export function quoteRecipient(footer) {
     }
 }
 
-export function createBeforeBuilder(options, report = () => {}) {
-    const included = parseIds(options.recipients);
-    const excluded = parseIds(options.excludedRecipients);
+export function createBeforeBuilder(options, allows, report = () => {}) {
     return function beforeBuilder(call) {
         if (!options.enabled) return;
         const builder = call.thisObject;
@@ -59,7 +51,7 @@ export function createBeforeBuilder(options, report = () => {}) {
         }
         if (builder.e.value !== 1) return;
         const recipient = builder.b.value;
-        if (excluded.has(recipient) || (included.size > 0 && !included.has(recipient))) {
+        if (!allows(recipient)) {
             report("plain", "未处理（会话过滤）");
             return;
         }
@@ -81,7 +73,7 @@ export function verifyBuilder(Java) {
         builder.b.value = "filehelper";
         builder.e.value = 1;
         builder.d.value = "Nuke自检";
-        createBeforeBuilder({ enabled: true, recipients: "filehelper", excludedRecipients: "" })({ thisObject: builder });
+        createBeforeBuilder({ enabled: true }, id => id === "filehelper")({ thisObject: builder });
         if (builder.d.value !== "Nuke自检喵" || builder.b.value !== "filehelper" || builder.e.value !== 1) {
             throw new Error("发送构建器自检失败：正文或元数据与预期不符。");
         }
@@ -90,19 +82,19 @@ export function verifyBuilder(Java) {
     }
 }
 
-export function installHooks(Java, targets, options, report = () => {}) {
+export function installHooks(Java, targets, options, allows, report = () => {}) {
     const handles = [];
     try {
         // a() 为普通 CGI 路径；c(callback) 为 PPC 路径。二者各自消费同一个构建器。
         for (const [methodName, parameterTypes] of [["a", []], ["c", ["qp5.l"]]]) {
             handles.push(Java.hook(targets.builder, methodName, {
                 parameterTypes,
-                before: createBeforeBuilder(options, report),
+                before: createBeforeBuilder(options, allows, report),
             }));
         }
         handles.push(Java.hook(targets.quote, "f", {
             parameterTypes: ["com.tencent.mm.pluginsdk.ui.chat.ChatFooter", "java.lang.String"],
-            before: createBeforeQuote(options, quoteRecipient, report),
+            before: createBeforeQuote(options, quoteRecipient, allows, report),
         }));
     } catch (error) {
         // 任一签名安装失败时撤销已有 Hook，避免“启动失败却仍修改消息”的半安装状态。

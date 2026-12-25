@@ -1,9 +1,13 @@
 import { Java } from "nuke:java";
 import { settings } from "nuke:config";
-import { info } from "nuke:log";
+import { info, error } from "nuke:log";
 import { checkHost, installHooks, verifyBuilder } from "./adapter.js";
 
+import { script } from "nuke:runtime";
+import { openNukeScope } from "./host-scope.js";
+
 let handles = [];
+let scope = null;
 
 export function activate() {
     checkHost(Java);
@@ -18,7 +22,14 @@ export function activate() {
     const report = (path, outcome) => {
         if (settings.diagnostics) info("[1.2.0] #" + (++sequence) + " " + path + "：" + outcome);
     };
-    handles = installHooks(Java, targets, settings, report);
+    scope = openNukeScope(Java, script.id, cause => error("读取 Nuke 选择失败，本条原样发送", cause));
+    try {
+        handles = installHooks(Java, targets, settings, scope.allows, report);
+    } catch (cause) {
+        scope.dispose();
+        scope = null;
+        throw cause;
+    }
     info("[1.2.0] 微信加喵已启动：普通CGI/PPC及引用入口；首字符 # 整条跳过。");
 }
 
@@ -26,4 +37,6 @@ export function deactivate() {
     const active = handles;
     handles = [];
     for (const handle of active) handle.dispose();
+    if (scope !== null) scope.dispose();
+    scope = null;
 }
