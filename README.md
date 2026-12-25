@@ -6,6 +6,47 @@
 
 使用说明见 [script/README.md](script/README.md)。脚本源码全部位于 `script/`，包内没有 Android/JVM 新代码，因此使用 Nuke 所要求的 JavaScript，无需 Kotlin 或 Gradle。
 
+## 在手机上修改猫爪等开关
+
+当前使用的 Nuke 1.1.2（584）脚本管理页面没有显示猫爪、波浪等配置表单，齿轮里的聊天选择和权限管理不是这些开关。可以直接编辑已安装脚本的 `config.schema.json`；当前手机上已核实路径为：
+
+```text
+/storage/emulated/0/Android/data/com.tencent.mm/files/nuke/scripts/local.wechat.meow/config.schema.json
+```
+
+1. 在 Nuke 中停用本脚本。
+2. 使用能访问该目录的文件管理器打开上述文件。当前手机普通 ADB 读取会被拒绝，可使用 Root 文件管理器或带 `su` 的 ADB 访问。
+3. 在 `properties` 中找到要修改的选项，只修改它的 `default` 值。`true` 表示开启，`false` 表示关闭；布尔值不要加引号。
+4. 保存合法的 JSON，再在 Nuke 中重新启用脚本。运行中的脚本不会自动重读这些默认值。
+
+例如，打开猫爪时，将 `paws` 项改为：
+
+```json
+"paws": {
+  "type": "boolean",
+  "title": "前后加猫爪 🐾",
+  "default": true
+}
+```
+
+常用字段：
+
+| 字段 | 功能 | 默认值 |
+| --- | --- | --- |
+| `paws` | 前后加猫爪 🐾 | `false` |
+| `wave` | 句尾加小波浪 | `false` |
+| `replaceSelf` | 替换“我” | `false` |
+| `selfReplacement` | “我”的替换文字 | `"咱"` |
+| `replaceYou` | 替换“你” | `false` |
+| `youReplacement` | “你”的替换文字 | `"泥"` |
+| `softenWords` | 语气替换 | `true` |
+| `diagnostics` | 记录处理状态 | `true` |
+| `enabled` | 文本处理总开关 | `true` |
+
+这里只修改文本处理选项；生效聊天仍直接在 Nuke 的“选择开启的聊天”中勾选。重新导入或更新脚本会替换包内文件，手动修改的默认值需要重新设置。若要修改以后打包的默认值，编辑仓库中的 [script/config.schema.json](script/config.schema.json) 后重新打包。
+
+## 构建
+
 ```powershell
 npm test
 npm run build

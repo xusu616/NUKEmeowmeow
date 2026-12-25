@@ -12,6 +12,20 @@
 - 首字符为 # 时整条消息原样发送，多行也全部跳过，保留 #。
 - 其他文本规则选项修改后需重新启用脚本。
 
+## 在手机上修改猫爪、波浪等开关
+
+当前 Nuke 1.1.2（584）的脚本管理页面没有显示这些选项，不能通过齿轮页面切换。已核实当前手机安装位置为：
+
+```text
+/storage/emulated/0/Android/data/com.tencent.mm/files/nuke/scripts/local.wechat.meow/config.schema.json
+```
+
+先停用脚本，用可访问 Android/data 的文件管理器编辑该文件；当前手机可使用 Root 文件管理器或带 su 的 ADB。找到 `properties` 内对应选项，将 `default` 设为 `true` 或 `false`，保存后重新启用脚本。例如，`paws.default` 为 `true` 时打开猫爪，`wave.default` 为 `true` 时打开波浪。不要替换整个文件，也不要将布尔值写成字符串。
+
+`replaceSelf` / `replaceYou` 控制替换“我”/“你”，替换文字由 `selfReplacement` / `youReplacement` 的 `default` 指定；`softenWords` 控制语气替换，`diagnostics` 控制日志。聊天范围仍在 Nuke 中选择，无需填写会话 ID。
+
+重新导入或更新脚本会覆盖包内文件，手动改过的默认值需要重新设置。
+
 ## 原理和权限
 
 通过 Java 只读访问微信自身数据目录中的 files/nuke/script-conversations.json，这是 Nuke 584 管理界面保存的实际聊天选择。每次发送都读取，并同时匹配脚本、平台、账号与会话。文件缺失按无选择处理；读取失败或格式损坏时保持本条原文，绝不改为全局生效。本脚本不写入或清空选择文件。该内部格式依赖 Nuke 584，未来版本改变格式时需适配。
