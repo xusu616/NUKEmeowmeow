@@ -17,4 +17,4 @@ npm run build
 
 `work/` 为本机分析资料（含用户提供的参考脚本、设备 APK、临时工具依赖），已排除版本控制，不应随脚本分发。`outputs/` 只存放分发文件。
 
-本项目采用 [MITNC-1.1](LICENSE)（MIT + No Capture），上游许可文本来自 [the-shop/mitnc v1.1](https://github.com/the-shop/mitnc/blob/v1.1/LICENSE)。原参考脚本作者署名继续保留。
+本项目采用 [MITNC-1.1](LICENSE)（MIT + No claude），上游许可文本来自 [the-shop/mitnc v1.1](https://github.com/the-shop/mitnc/blob/v1.1/LICENSE)。原参考脚本作者署名继续保留。
