@@ -8,14 +8,14 @@
 
 ## 在手机上修改猫爪等开关
 
-当前使用的 Nuke 1.1.2（584）脚本管理页面没有显示猫爪、波浪等配置表单，齿轮里的聊天选择和权限管理不是这些开关。可以直接编辑已安装脚本的 `config.schema.json`；当前手机上已核实路径为：
+当前使用的 Nuke 1.1.2（584）脚本管理页面没有显示猫爪、波浪等配置表单 可以直接编辑已安装脚本的 `config.schema.json`；路径为：
 
 ```text
 /storage/emulated/0/Android/data/com.tencent.mm/files/nuke/scripts/local.wechat.meow/config.schema.json
 ```
 
 1. 在 Nuke 中停用本脚本。
-2. 使用能访问该目录的文件管理器打开上述文件。当前手机普通 ADB 读取会被拒绝，可使用 Root 文件管理器或带 `su` 的 ADB 访问。
+2. 使用能访问该目录的文件管理器打开上述文件 *当前手机普通 ADB 读取会被拒绝，可使用 Root 文件管理器或带 `su` 的 ADB 访问。*
 3. 在 `properties` 中找到要修改的选项，只修改它的 `default` 值。`true` 表示开启，`false` 表示关闭；布尔值不要加引号。
 4. 保存合法的 JSON，再在 Nuke 中重新启用脚本。运行中的脚本不会自动重读这些默认值。
 
