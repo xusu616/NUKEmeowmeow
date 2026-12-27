@@ -20,12 +20,12 @@ export function openNukeScope(Java, scriptId, onError) {
         function readSelection() {
             if (!file.exists.overload()()) return "{}";
             const lines = Files.readAllLines.overload("java.nio.file.Path", "java.nio.charset.Charset")(path, charset);
-            // Bridge 可将集合展开为 JS 数组，或保留为 Java 集合引用。
-            if (Array.isArray(lines)) return lines.join("\n");
             try {
+                // Bridge 可将集合展开为 JS 数组，或保留为 Java 集合引用；两种形态都必须在 finally 释放。
+                if (Array.isArray(lines)) return lines.join("\n");
                 return StringClass.join.overload("java.lang.CharSequence", "java.lang.Iterable")("\n", lines);
             } finally {
-                lines.$dispose();
+                if (lines && typeof lines.$dispose === "function") lines.$dispose();
             }
         }
 
